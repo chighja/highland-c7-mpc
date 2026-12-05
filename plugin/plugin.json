@@ -1,0 +1,17 @@
+{
+  "name": "Highland C7",
+  "manufacturer": "BIG1990",
+  "version": "1.0.0",
+  "format": "vst2",
+  "kind": "instrument",
+  "uid": "HC7o",
+  "numInputs": 0,
+  "numOutputs": 2,
+  "category": "Synth",
+  "file32": "VST/highlandc7-arm32.so",
+  "file64": "VST/highlandc7-arm64.so",
+  "description": "Highland C7: a tonewheel organ with nine drawbars, percussion, key click, scanner vibrato and chorus, amp drive, a rotary speaker, EQ, delay and reverb. 45 presets.",
+  "author": "BIG1990",
+  "url": "",
+  "license": "MIT"
+}
