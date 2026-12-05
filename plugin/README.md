@@ -35,3 +35,8 @@ Built with the MPC Plugin SDK:
 ## Credits and licence
 
 MIT, see LICENSE. The engine is written from scratch. "Highland C7" is an independent instrument and is not affiliated with, or endorsed by, any organ or speaker maker.
+
+## 1.2.0
+- Rotary speed follows the mod wheel (CC1): wheel down = Slow, middle = Stop, up = Fast. The Rotary Speed switch follows the wheel and can also be set by hand. (Rotary Speed choice order is now Slow / Stop / Fast.)
+- New Drive On switch (Amp Drive is bypassed when off); Vibrato already has its own on/off switch, now on the DRAWBARS page.
+- Redesigned panel: cream On/Off pads, drive/tonewheel/vibrato groups under the drawbars, percussion on the Rotary page; Volume moved to the TONE page.

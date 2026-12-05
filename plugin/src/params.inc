@@ -27,7 +27,7 @@
     addParam(floatParam("eq_high", "Treble", -12.0f, 12.0f, 0.0f, "dB", 1)); \
     addParam(floatParam("tune", "Tune", -50.0f, 50.0f, 0.0f, "cents", 0)); \
     addParam(boolParam("rot_on", "Rotary", true)); \
-    addParam(choiceParam("rot_speed", "Rotary Speed", {"Stop", "Slow", "Fast"}, 1)); \
+    addParam(choiceParam("rot_speed", "Rotary Speed", {"Slow", "Stop", "Fast"}, 0)); \
     addParam(floatParam("rot_slow", "Slow Rate", 0.2f, 1.5f, 0.8f, "Hz", 2)); \
     addParam(floatParam("rot_fast", "Fast Rate", 4.0f, 9.0f, 6.7f, "Hz", 1)); \
     addParam(floatParam("rot_ramp", "Ramp", 0.2f, 5.0f, 1.5f, "s", 1)); \
@@ -44,7 +44,8 @@
     addParam(choiceParam("fx_rv_type", "Reverb Type", {"Room", "Hall", "Plate", "Shimmer"}, 1)); \
     addParam(floatParam("fx_rv_size", "Reverb Size", 0.0f, 100.0f, 60.0f, "%", 0)); \
     addParam(floatParam("fx_rv_decay", "Reverb Decay", 0.3f, 10.0f, 2.5f, "s", 1)); \
-    addParam(floatParam("fx_rv_mix", "Reverb Mix", 0.0f, 100.0f, 25.0f, "%", 0));
+    addParam(floatParam("fx_rv_mix", "Reverb Mix", 0.0f, 100.0f, 25.0f, "%", 0)); \
+    addParam(boolParam("drive_on", "Drive On", true));
 enum HcParam {
     kDb16 = 0,
     kDb513 = 1,
@@ -91,5 +92,6 @@ enum HcParam {
     kFxRvSize = 42,
     kFxRvDecay = 43,
     kFxRvMix = 44,
-    kNumParams = 45
+    kDriveOn = 45,
+    kNumParams = 46
 };

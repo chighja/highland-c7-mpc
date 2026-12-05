@@ -41,7 +41,7 @@ public:
     void prepare(double sr, int) override
     {
         organ_.prepare(sr); rot_.prepare(sr); fx_.prepare(sr); lim_.prepare(sr, 0.9f);
-        sr_ = sr; cc1Fast_ = false; expr_ = 1.0f; volS_ = -1.0f;
+        sr_ = sr; wheelZone_ = -1; expr_ = 1.0f; volS_ = -1.0f;
     }
     void reset() override { organ_.reset(); rot_.reset(); fx_.reset(); lim_.reset(); }
 
@@ -58,10 +58,10 @@ public:
         op.set = getInt(kWheelSet); op.click = get(kClick) * 0.01f; op.leak = get(kLeak) * 0.01f; op.drift = get(kDrift) * 0.01f;
         op.tuneCents = get(kTune); op.vibOn = getBool(kVibOn); op.vibType = getInt(kVibType); op.vibRate = get(kVibRate);
         op.percOn = getBool(kPercOn); op.percHarm = getInt(kPercHarm); op.percDecay = getInt(kPercDecay); op.percNormal = getInt(kPercVol) == 1;
-        op.drive = get(kDrive) * 0.01f;
+        op.drive = getBool(kDriveOn) ? get(kDrive) * 0.01f : 0.0f;
 
         hc7::RotaryParams rp;
-        rp.speed = cc1Fast_ ? 2 : getInt(kRotSpeed);
+        { static const int eng[3] = {1, 0, 2}; rp.speed = eng[std::max(0, std::min(2, getInt(kRotSpeed)))]; }   // Slow, Stop, Fast
         rp.slowHz = get(kRotSlow); rp.fastHz = get(kRotFast); rp.ramp = get(kRotRamp);
         rp.horn = get(kRotHorn) * 0.01f; rp.drum = get(kRotDrum) * 0.01f; rp.spread = get(kRotSpread) * 0.01f;
         rp.balance = get(kRotBal) * 0.01f; rp.mix = get(kRotMix) * 0.01f;
@@ -113,14 +113,24 @@ private:
         {
             if (d1 == 120 || d1 == 123) organ_.allOff();
             else if (d1 == 64) organ_.setSustain(d2 >= 64);
-            else if (d1 == 1) cc1Fast_ = d2 >= 64;        // mod wheel = rotary fast
+            else if (d1 == 1) wheel(d2);                    // mod wheel: down = slow, middle = stop, up = fast
             else if (d1 == 11) expr_ = std::pow((float)d2 / 127.0f, 1.6f);   // expression pedal
             else if (d1 >= 12 && d1 <= 20) set(kDb16 + (d1 - 12), std::floor((float)d2 * 8.0f / 127.0f + 0.5f));   // CC 12-20 = drawbars 16' to 1'
         }
     }
 
+    // Mod wheel zones with a little hysteresis so a wheel resting on a boundary does not flutter: 0-42 slow, 43-84 stop, 85-127 fast.
+    void wheel(int v)
+    {
+        int z = wheelZone_ < 0 ? (v < 43 ? 0 : v < 85 ? 1 : 2) : wheelZone_;
+        if (z == 0 && v >= 46) z = v >= 88 ? 2 : 1;
+        else if (z == 1) { if (v <= 40) z = 0; else if (v >= 88) z = 2; }
+        else if (z == 2 && v <= 82) z = v <= 40 ? 0 : 1;
+        if (z != wheelZone_) { wheelZone_ = z; set(kRotSpeed, (float)z); notifyHostParameterChanged(kRotSpeed); }
+    }
+
     hc7::Organ organ_; hc7::Rotary rot_; big::FxChain fx_; big::BusLimiter lim_;
-    double sr_ = 44100.0; bool cc1Fast_ = false; float expr_ = 1.0f, volS_ = -1.0f;
+    double sr_ = 44100.0; int wheelZone_ = -1; float expr_ = 1.0f, volS_ = -1.0f;
     float mono_[64];
 };
 

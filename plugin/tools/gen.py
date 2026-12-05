@@ -18,7 +18,7 @@ P = [
  ("vib_rate", "Vib Rate", "float", 4, 9, 6.9, "Hz", 1), ("drive", "Amp Drive", "float", 0, 100, 0, "%", 0),
  ("eq_low", "Bass", "float", -12, 12, 0, "dB", 1), ("eq_mid", "Mid", "float", -12, 12, 0, "dB", 1),
  ("eq_high", "Treble", "float", -12, 12, 0, "dB", 1), ("tune", "Tune", "float", -50, 50, 0, "cents", 0),
- ("rot_on", "Rotary", "bool", True), ("rot_speed", "Rotary Speed", "choice", ["Stop", "Slow", "Fast"], 1),
+ ("rot_on", "Rotary", "bool", True), ("rot_speed", "Rotary Speed", "choice", ["Slow", "Stop", "Fast"], 0),
  ("rot_slow", "Slow Rate", "float", 0.2, 1.5, 0.8, "Hz", 2), ("rot_fast", "Fast Rate", "float", 4, 9, 6.7, "Hz", 1),
  ("rot_ramp", "Ramp", "float", 0.2, 5, 1.5, "s", 1), ("rot_horn", "Horn Depth", "float", 0, 100, 70, "%", 0),
  ("rot_drum", "Drum Depth", "float", 0, 100, 60, "%", 0), ("rot_spread", "Spread", "float", 0, 100, 80, "%", 0),
@@ -28,6 +28,7 @@ P = [
  ("fx_rv_on", "Reverb On", "bool", False), ("fx_rv_type", "Reverb Type", "choice", ["Room", "Hall", "Plate", "Shimmer"], 1),
  ("fx_rv_size", "Reverb Size", "float", 0, 100, 60, "%", 0), ("fx_rv_decay", "Reverb Decay", "float", 0.3, 10, 2.5, "s", 1),
  ("fx_rv_mix", "Reverb Mix", "float", 0, 100, 25, "%", 0),
+ ("drive_on", "Drive On", "bool", True),
 ]
 ID = {p[0]: i for i, p in enumerate(P)}
 def default(p):
@@ -58,8 +59,8 @@ def preset(name, bars, vib=5, perc=None, set=0, click=40, drive=0, rot="slow", r
     s("vib_on", 0.0 if vib is None else 1.0)
     if vib is not None: s("vib_type", vib)
     if perc: s("perc_on", 1.0); s("perc_harm", perc[0]); s("perc_decay", perc[1]); s("perc_vol", perc[2])
-    s("wheel_set", set); s("click", click); s("drive", drive); s("eq_low", bass); s("eq_high", treble); s("leak", leak); s("volume", vol)
-    s("rot_on", 0.0 if rot == "off" else 1.0); s("rot_speed", {"stop": 0, "slow": 1, "fast": 2, "off": 1}[rot])
+    s("wheel_set", set); s("click", click); s("drive", drive); s("drive_on", 1.0 if drive > 0 else 0.0); s("eq_low", bass); s("eq_high", treble); s("leak", leak); s("volume", vol)
+    s("rot_on", 0.0 if rot == "off" else 1.0); s("rot_speed", {"slow": 0, "stop": 1, "fast": 2, "off": 0}[rot])
     if rv: s("fx_rv_on", 1.0); s("fx_rv_type", rvtype); s("fx_rv_mix", rvmix)
     if dl: s("fx_dl_on", 1.0); s("fx_dl_mix", dl)
     return name, v

@@ -62,15 +62,12 @@ def fader():
     return out
 def button(state):
     w, h = BTN_W, BTN_H; on = state == "on"
-    im = rrect_grad(60, 34, (112, 76, 40), (66, 42, 22), 5, outline=(170, 128, 66), ow=1.2, hl=34)
-    out = Image.new("RGBA", (w, h), (0, 0, 0, 0)); out.alpha_composite(im, ((w - 60) // 2, 11))
-    d = ImageDraw.Draw(out); cx = w / 2; cy = 28
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    pad = rrect_grad(60, 44, (246, 240, 224), (196, 186, 160), 5, outline=(90, 74, 44), ow=1.2, hl=40) if on else rrect_grad(60, 44, (214, 206, 182), (150, 140, 114), 5, outline=(90, 74, 44), ow=1.2, hl=20)
+    out.alpha_composite(pad, ((w - 60) // 2, 8)); d = ImageDraw.Draw(out); f = font(EXO, 14)
+    d.text((w / 2, 20), "On" if on else "Off", font=f, fill=(30, 22, 14, 255), anchor="mm")
     if on:
-        led = Image.new("RGBA", (24, 24), (0, 0, 0, 0)); ImageDraw.Draw(led).ellipse((6, 6, 18, 18), fill=LED + (255,))
-        out.alpha_composite(led.filter(ImageFilter.GaussianBlur(4)), (int(cx) - 12, int(cy) - 12))
-        d.ellipse((cx - 5, cy - 5, cx + 5, cy + 5), fill=(255, 196, 96, 255), outline=(255, 230, 170, 255), width=1)
-    else:
-        d.ellipse((cx - 5, cy - 5, cx + 5, cy + 5), fill=(70, 38, 14, 255), outline=(30, 16, 8, 255), width=1)
+        d.ellipse((w / 2 - 4, 40, w / 2 + 4, 48), fill=LED + (255,))
     return out
 def seg(state, label):
     on = state == "on"
@@ -105,7 +102,7 @@ def bg(titles, used, kinds):
 
 # ---------------------------------------------------------------------------------------------------------------
 # The drawbar page: nine pulled-out drawbars in a row, as on the organ the panel is modelled on.
-DB_X = [640 + (i - 4) * 118 for i in range(9)]            # drawbar centres
+DB_X = [240 + i * 100 for i in range(9)]            # drawbar centres
 DB_KIND = ["brown", "brown", "white", "white", "black", "white", "black", "black", "white"]
 DB_LABEL = ["16'", "5 1/3'", "8'", "4'", "2 2/3'", "2'", "1 3/5'", "1 1/3'", "1'"]
 DB_TOP, STRIP_W, STRIP_H, STEP = 90, 64, 296, 30
@@ -158,15 +155,15 @@ def bg_drawbars(titles):
     def title(txt, x, y, col, x2):
         t = text_img(txt, EXO, 12, (242, 234, 210), 0.22); dd = ImageDraw.Draw(b)
         dd.rectangle((x, y - 5, x + 22, y + 5), fill=col + (255,)); paste(b, t, x + 30, y - t.height // 2); dd.line((x + 38 + t.width, y, x2, y), fill=col + (255,), width=2)
-    card(56, 12, 1168, 372); title(titles[0], 70, 30, BRASS, 1000)
-    card(56, 388, 480, 236); title(titles[1], 70, 404, CREAM, 522)
-    card(560, 388, 664, 236); title(titles[2], 574, 404, RUST, 1210)
+    card(56, 12, 1168, 372); title(titles[0], 70, 30, BRASS, 1210)
+    card(56, 388, 640, 236); title(titles[1], 70, 404, CREAM, 682)
+    card(700, 388, 524, 236); title(titles[2], 714, 404, SAGE, 1210)
     d = ImageDraw.Draw(b)
     # the drawbar bank: a dark plate with a label strip and a lip the bars slide out of
-    d.rounded_rectangle((DB_X[0] - 70, 44, DB_X[8] + 70, 380), radius=6, fill=(9, 22, 15, 255), outline=(120, 90, 48, 255), width=1)
-    d.rectangle((DB_X[0] - 69, 45, DB_X[8] + 69, DB_TOP), fill=(19, 39, 28, 255))
-    d.line((DB_X[0] - 69, DB_TOP, DB_X[8] + 69, DB_TOP), fill=(176, 142, 82, 255), width=2)
-    d.line((DB_X[0] - 69, DB_TOP + 2, DB_X[8] + 69, DB_TOP + 2), fill=(0, 0, 0, 255), width=2)
+    d.rounded_rectangle((DB_X[0] - 60, 44, DB_X[8] + 60, 380), radius=6, fill=(9, 22, 15, 255), outline=(120, 90, 48, 255), width=1)
+    d.rectangle((DB_X[0] - 59, 45, DB_X[8] + 59, DB_TOP), fill=(19, 39, 28, 255))
+    d.line((DB_X[0] - 59, DB_TOP, DB_X[8] + 59, DB_TOP), fill=(176, 142, 82, 255), width=2)
+    d.line((DB_X[0] - 59, DB_TOP + 2, DB_X[8] + 59, DB_TOP + 2), fill=(0, 0, 0, 255), width=2)
     plates = {"brown": ((104, 60, 36), (236, 222, 196)), "white": ((244, 240, 228), (40, 30, 22)), "black": ((30, 28, 28), (240, 232, 210))}
     for i, x in enumerate(DB_X):
         d.rounded_rectangle((x - 13, DB_TOP + 4, x + 13, 376), radius=4, fill=(6, 4, 3, 255), outline=(52, 40, 26, 255), width=1)   # the slot

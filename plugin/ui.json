@@ -13,7 +13,7 @@
           "param": "16'",
           "widget": "fader",
           "bounds": [
-            136,
+            208,
             90,
             64,
             296
@@ -24,7 +24,7 @@
           "param": "5 1/3'",
           "widget": "fader",
           "bounds": [
-            254,
+            308,
             90,
             64,
             296
@@ -35,7 +35,7 @@
           "param": "8'",
           "widget": "fader",
           "bounds": [
-            372,
+            408,
             90,
             64,
             296
@@ -46,7 +46,7 @@
           "param": "4'",
           "widget": "fader",
           "bounds": [
-            490,
+            508,
             90,
             64,
             296
@@ -68,7 +68,7 @@
           "param": "2'",
           "widget": "fader",
           "bounds": [
-            726,
+            708,
             90,
             64,
             296
@@ -79,7 +79,7 @@
           "param": "1 3/5'",
           "widget": "fader",
           "bounds": [
-            844,
+            808,
             90,
             64,
             296
@@ -90,7 +90,7 @@
           "param": "1 1/3'",
           "widget": "fader",
           "bounds": [
-            962,
+            908,
             90,
             64,
             296
@@ -101,7 +101,7 @@
           "param": "1'",
           "widget": "fader",
           "bounds": [
-            1080,
+            1008,
             90,
             64,
             296
@@ -109,74 +109,75 @@
           "strip": "drawbar_white"
         },
         {
-          "param": "Volume",
+          "param": "Amp Drive",
           "widget": "knob",
           "bounds": [
-            80,
-            394,
+            70,
+            400,
             136,
-            222
+            210
+          ]
+        },
+        {
+          "param": "Drive On",
+          "widget": "switch",
+          "bounds": [
+            214,
+            400,
+            136,
+            210
+          ]
+        },
+        {
+          "param": "Key Click",
+          "widget": "knob",
+          "bounds": [
+            358,
+            400,
+            136,
+            210
+          ]
+        },
+        {
+          "param": "Wheel Set",
+          "widget": "knob",
+          "bounds": [
+            502,
+            400,
+            136,
+            210
+          ],
+          "overlay": "menu"
+        },
+        {
+          "param": "Vib Type",
+          "widget": "knob",
+          "bounds": [
+            700,
+            400,
+            136,
+            210
+          ],
+          "overlay": "menu"
+        },
+        {
+          "param": "Vib Rate",
+          "widget": "knob",
+          "bounds": [
+            844,
+            400,
+            136,
+            210
           ]
         },
         {
           "param": "Vibrato",
           "widget": "switch",
           "bounds": [
-            230,
-            394,
+            988,
+            400,
             136,
-            222
-          ]
-        },
-        {
-          "param": "Vib Type",
-          "widget": "knob",
-          "overlay": "menu",
-          "bounds": [
-            380,
-            394,
-            136,
-            222
-          ]
-        },
-        {
-          "param": "Percussion",
-          "widget": "switch",
-          "bounds": [
-            600,
-            394,
-            136,
-            222
-          ]
-        },
-        {
-          "param": "Perc Harm",
-          "widget": "switch",
-          "bounds": [
-            750,
-            394,
-            136,
-            222
-          ]
-        },
-        {
-          "param": "Perc Decay",
-          "widget": "switch",
-          "bounds": [
-            900,
-            394,
-            136,
-            222
-          ]
-        },
-        {
-          "param": "Perc Level",
-          "widget": "switch",
-          "bounds": [
-            1050,
-            394,
-            136,
-            222
+            210
           ]
         }
       ]
@@ -186,12 +187,7 @@
       "background": "bg_tone.png",
       "controls": [
         {
-          "param": "Wheel Set",
-          "widget": "knob",
-          "overlay": "menu"
-        },
-        {
-          "param": "Key Click",
+          "param": "Volume",
           "widget": "knob"
         },
         {
@@ -203,17 +199,17 @@
           "widget": "knob"
         },
         {
-          "param": "Vib Rate",
-          "widget": "knob"
-        },
-        {
-          "param": "Amp Drive",
-          "widget": "knob"
-        },
-        {
           "param": "Tune",
-          "widget": "knob",
-          "polarity": "bipolar"
+          "widget": "knob"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
+        },
+        {
+          "widget": "empty"
         },
         {
           "widget": "empty"
@@ -302,16 +298,20 @@
           "widget": "empty"
         },
         {
-          "widget": "empty"
+          "param": "Percussion",
+          "widget": "switch"
         },
         {
-          "widget": "empty"
+          "param": "Perc Harm",
+          "widget": "switch"
         },
         {
-          "widget": "empty"
+          "param": "Perc Decay",
+          "widget": "switch"
         },
         {
-          "widget": "empty"
+          "param": "Perc Level",
+          "widget": "switch"
         }
       ]
     },
