@@ -25,7 +25,7 @@ public:
         i.name = "Highland C7";
         i.vendor = "BIG1990";
         i.uniqueId = MPC_FOURCC('H','C','7','o');
-        i.version = 1000;
+        i.version = 1100;
         i.isInstrument = true;
         i.numInputs = 0;
         i.numOutputs = 2;

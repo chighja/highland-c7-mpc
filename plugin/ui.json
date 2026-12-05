@@ -11,68 +11,173 @@
       "controls": [
         {
           "param": "16'",
-          "widget": "fader"
+          "widget": "fader",
+          "bounds": [
+            136,
+            90,
+            64,
+            296
+          ],
+          "strip": "drawbar_brown"
         },
         {
           "param": "5 1/3'",
-          "widget": "fader"
+          "widget": "fader",
+          "bounds": [
+            254,
+            90,
+            64,
+            296
+          ],
+          "strip": "drawbar_brown"
         },
         {
           "param": "8'",
-          "widget": "fader"
+          "widget": "fader",
+          "bounds": [
+            372,
+            90,
+            64,
+            296
+          ],
+          "strip": "drawbar_white"
         },
         {
           "param": "4'",
-          "widget": "fader"
+          "widget": "fader",
+          "bounds": [
+            490,
+            90,
+            64,
+            296
+          ],
+          "strip": "drawbar_white"
         },
         {
           "param": "2 2/3'",
-          "widget": "fader"
+          "widget": "fader",
+          "bounds": [
+            608,
+            90,
+            64,
+            296
+          ],
+          "strip": "drawbar_black"
         },
         {
           "param": "2'",
-          "widget": "fader"
+          "widget": "fader",
+          "bounds": [
+            726,
+            90,
+            64,
+            296
+          ],
+          "strip": "drawbar_white"
         },
         {
           "param": "1 3/5'",
-          "widget": "fader"
+          "widget": "fader",
+          "bounds": [
+            844,
+            90,
+            64,
+            296
+          ],
+          "strip": "drawbar_black"
         },
         {
           "param": "1 1/3'",
-          "widget": "fader"
+          "widget": "fader",
+          "bounds": [
+            962,
+            90,
+            64,
+            296
+          ],
+          "strip": "drawbar_black"
         },
         {
           "param": "1'",
-          "widget": "fader"
+          "widget": "fader",
+          "bounds": [
+            1080,
+            90,
+            64,
+            296
+          ],
+          "strip": "drawbar_white"
         },
         {
           "param": "Volume",
-          "widget": "fader"
+          "widget": "knob",
+          "bounds": [
+            80,
+            394,
+            136,
+            222
+          ]
         },
         {
           "param": "Vibrato",
-          "widget": "switch"
+          "widget": "switch",
+          "bounds": [
+            230,
+            394,
+            136,
+            222
+          ]
         },
         {
           "param": "Vib Type",
           "widget": "knob",
-          "overlay": "menu"
+          "overlay": "menu",
+          "bounds": [
+            380,
+            394,
+            136,
+            222
+          ]
         },
         {
           "param": "Percussion",
-          "widget": "switch"
+          "widget": "switch",
+          "bounds": [
+            600,
+            394,
+            136,
+            222
+          ]
         },
         {
           "param": "Perc Harm",
-          "widget": "switch"
+          "widget": "switch",
+          "bounds": [
+            750,
+            394,
+            136,
+            222
+          ]
         },
         {
           "param": "Perc Decay",
-          "widget": "switch"
+          "widget": "switch",
+          "bounds": [
+            900,
+            394,
+            136,
+            222
+          ]
         },
         {
           "param": "Perc Level",
-          "widget": "switch"
+          "widget": "switch",
+          "bounds": [
+            1050,
+            394,
+            136,
+            222
+          ]
         }
       ]
     },
@@ -275,7 +380,7 @@
     }
   ],
   "style": {
-    "background": "ff241812",
+    "background": "ff172f21",
     "accent": "ffd6a854",
     "text": "fff2ead2",
     "muted": "ffb4a688"
