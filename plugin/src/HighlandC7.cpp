@@ -43,7 +43,12 @@ public:
         organ_.prepare(sr); rot_.prepare(sr); fx_.prepare(sr); lim_.prepare(sr, 0.9f);
         sr_ = sr; wheelZone_ = -1; expr_ = 1.0f; volS_ = -1.0f; glInit_ = false; gliding_ = false;
     }
-    void reset() override { organ_.reset(); rot_.reset(); fx_.reset(); lim_.reset(); }
+    void reset() override
+    {
+        // The framework resets after a preset change. Skip that so held notes and effect tails keep sounding while the settings glide.
+        if (glInit_ && currentProgram() != lastProg_) return;
+        organ_.reset(); rot_.reset(); fx_.reset(); lim_.reset();
+    }
 
     void process(mpc::ProcessContext& ctx) override
     {
