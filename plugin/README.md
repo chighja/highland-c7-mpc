@@ -9,6 +9,7 @@ A tonewheel organ for the Akai MPC (VST2), by BIG1990.
 - **Amp drive** (2x oversampled), a three-band EQ, and the BIG1990 **delay** and **reverb** (Room, Hall, Plate, Shimmer).
 - **Rotary speaker**: horn and drum rotors with separate speed ramps, two microphones, stop / slow / fast, and adjustable rates, depth, spread and balance.
 - 45 presets, levelled to sit together. **Preset glide:** changing preset eases the knobs, drawbars, EQ, rotary and effect levels to the new settings over one second; switches (percussion, vibrato type, wheel set, rotary speed) change at once.
+- **Voicing** (new in 1.4.0): the organ's output rolloff, measured from B3 recordings and applied by default: flat to about 400 Hz, then a second-order low-pass near 950 Hz. At 0% the plugin is fully open, like 1.3.x.
 - **Skin:** wood cheeks and louvred top, black panel, drawbars with 8-1 scales, rocker switches and a Vibrato/Chorus dial, over four pages (Drawbars, Tone, Rotary, Effects).
 
 ## MIDI

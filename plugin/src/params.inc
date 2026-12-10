@@ -45,7 +45,8 @@
     addParam(floatParam("fx_rv_size", "Reverb Size", 0.0f, 100.0f, 60.0f, "%", 0)); \
     addParam(floatParam("fx_rv_decay", "Reverb Decay", 0.3f, 10.0f, 2.5f, "s", 1)); \
     addParam(floatParam("fx_rv_mix", "Reverb Mix", 0.0f, 100.0f, 25.0f, "%", 0)); \
-    addParam(boolParam("drive_on", "Drive On", true));
+    addParam(boolParam("drive_on", "Drive On", true)); \
+    addParam(floatParam("voicing", "Voicing", 0.0f, 100.0f, 100.0f, "%", 0));
 enum HcParam {
     kDb16 = 0,
     kDb513 = 1,
@@ -93,5 +94,6 @@ enum HcParam {
     kFxRvDecay = 43,
     kFxRvMix = 44,
     kDriveOn = 45,
-    kNumParams = 46
+    kVoicing = 46,
+    kNumParams = 47
 };

@@ -442,7 +442,8 @@ def tab_tone():
     t.pknob("Volume", 940, 430, 76, "VOLUME")
     t.pknob("Vib Rate", 1100, 430, 76, "VIB RATE")
     t.rocker("Vibrato", 220, 540, "VIBRATO", "ON", "OFF")
-    t.q = ["Wheel Set", "Key Click", "Leakage", "Wheel Drift", "Tune", "Bass", "Mid", "Treble", "Amp Drive", "Volume", "Vib Rate", "Vib Type", "Vibrato", "Percussion", "Perc Harm", "Perc Decay"]
+    t.pknob("Voicing", 430, 530, 70, "VOICING")
+    t.q = ["Wheel Set", "Key Click", "Leakage", "Wheel Drift", "Tune", "Bass", "Mid", "Treble", "Amp Drive", "Volume", "Vib Rate", "Vib Type", "Vibrato", "Percussion", "Voicing", "Perc Decay"]
     return t
 
 

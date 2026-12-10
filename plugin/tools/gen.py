@@ -29,6 +29,7 @@ P = [
  ("fx_rv_size", "Reverb Size", "float", 0, 100, 60, "%", 0), ("fx_rv_decay", "Reverb Decay", "float", 0.3, 10, 2.5, "s", 1),
  ("fx_rv_mix", "Reverb Mix", "float", 0, 100, 25, "%", 0),
  ("drive_on", "Drive On", "bool", True),
+ ("voicing", "Voicing", "float", 0, 100, 100, "%", 0),
 ]
 ID = {p[0]: i for i, p in enumerate(P)}
 def default(p):

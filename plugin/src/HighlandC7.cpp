@@ -47,7 +47,7 @@ public:
     {
         // The framework resets after a preset change. Skip that so held notes and effect tails keep sounding while the settings glide.
         if (glInit_ && currentProgram() != lastProg_) return;
-        organ_.reset(); rot_.reset(); fx_.reset(); lim_.reset();
+        organ_.reset(); voice_.reset(); rot_.reset(); fx_.reset(); lim_.reset();
     }
 
     void process(mpc::ProcessContext& ctx) override
@@ -79,6 +79,7 @@ public:
         fp.rvOn = eff_[gRvOn] > 0.001f; fp.rvType = getInt(kFxRvType); fp.rvSize = get(kFxRvSize) * 0.01f;
         fp.rvDecay = get(kFxRvDecay); fp.rvMix = eff_[gRvMix] * 0.01f * eff_[gRvOn];
 
+        voice_.set(get(kVoicing) * 0.01f, (float)sr_);
         const float vol = eff_[gVol] * 0.01f;
         const float gain = vol * vol * 5.0f;
 
@@ -89,6 +90,7 @@ public:
             while (ev < ctx.numMidiEvents && ctx.midi[ev].sampleOffset <= pos) midi(ctx.midi[ev++]);
             if (ev < ctx.numMidiEvents) n = std::min(n, std::max(1, ctx.midi[ev].sampleOffset - pos));
             organ_.process(mono_, n, op);
+            voice_.run(mono_, n);
             if (rotOn) rot_.process(mono_, o0 + pos, o1 + pos, n, rp);
             else for (int i = 0; i < n; ++i) { o0[pos + i] = mono_[i]; o1[pos + i] = mono_[i]; }
             pos += n;
@@ -108,6 +110,29 @@ public:
 
 private:
     static constexpr int kMax = 8192;
+
+    // Voicing: the organ's own output rolloff. Measured from B3 recordings: the response is flat to about 400 Hz, then falls like a
+    // second-order low-pass near 950 Hz (about -4 dB at 1 kHz, -12 dB at 2 kHz, -25 dB at 4 kHz). Voicing 100% = that curve; 0% = open.
+    struct Voice
+    {
+        float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0, last = -1.0f;
+        void set(float v, float sr)
+        {
+            if (std::fabs(v - last) < 1e-4f) return; last = v;
+            const float fc = std::min(0.45f * sr, 950.0f * std::pow(20000.0f / 950.0f, 1.0f - v)), w = 6.2831853f * fc / sr;
+            const float cw = std::cos(w), al = std::sin(w) / (2.0f * 0.7071f), a0 = 1.0f + al;
+            b0 = (1.0f - cw) * 0.5f / a0; b1 = (1.0f - cw) / a0; b2 = b0; a1 = -2.0f * cw / a0; a2 = (1.0f - al) / a0;
+        }
+        void run(float* x, int n)
+        {
+            for (int i = 0; i < n; ++i)
+            {
+                const float in = x[i], y = b0 * in + z1; z1 = b1 * in - a1 * y + z2; z2 = b2 * in - a2 * y;
+                x[i] = std::fabs(y) < 1e-20f ? 0.0f : y;
+            }
+        }
+        void reset() { z1 = z2 = 0; }
+    } voice_;
 
     // ---- preset glide: when the program changes, the continuous settings ease from where they were to the new preset over
     // one second. Switches and choices (percussion, vibrato type, wheel set, rotary speed, delay time, reverb type ...) change at once.
