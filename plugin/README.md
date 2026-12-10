@@ -8,7 +8,8 @@ A tonewheel organ for the Akai MPC (VST2), by BIG1990.
 - **Scanner vibrato and chorus**: V1/C1, V2/C2, V3/C3 with an adjustable rate.
 - **Amp drive** (2x oversampled), a three-band EQ, and the BIG1990 **delay** and **reverb** (Room, Hall, Plate, Shimmer).
 - **Rotary speaker**: horn and drum rotors with separate speed ramps, two microphones, stop / slow / fast, and adjustable rates, depth, spread and balance.
-- 45 presets, levelled to sit together.
+- 45 presets, levelled to sit together. **Preset glide:** changing preset eases the knobs, drawbars, EQ, rotary and effect levels to the new settings over one second; switches (percussion, vibrato type, wheel set, rotary speed) change at once.
+- **Skin:** wood cheeks and louvred top, black panel, drawbars with 8-1 scales, rocker switches and a Vibrato/Chorus dial, over four pages (Drawbars, Tone, Rotary, Effects).
 
 ## MIDI
 
@@ -35,8 +36,3 @@ Built with the MPC Plugin SDK:
 ## Credits and licence
 
 MIT, see LICENSE. The engine is written from scratch. "Highland C7" is an independent instrument and is not affiliated with, or endorsed by, any organ or speaker maker.
-
-## 1.2.0
-- Rotary speed follows the mod wheel (CC1): wheel down = Slow, middle = Stop, up = Fast. The Rotary Speed switch follows the wheel and can also be set by hand. (Rotary Speed choice order is now Slow / Stop / Fast.)
-- New Drive On switch (Amp Drive is bypassed when off); Vibrato already has its own on/off switch, now on the DRAWBARS page.
-- Redesigned panel: cream On/Off pads, drive/tonewheel/vibrato groups under the drawbars, percussion on the Rotary page; Volume moved to the TONE page.

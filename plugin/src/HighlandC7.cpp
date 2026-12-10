@@ -41,7 +41,7 @@ public:
     void prepare(double sr, int) override
     {
         organ_.prepare(sr); rot_.prepare(sr); fx_.prepare(sr); lim_.prepare(sr, 0.9f);
-        sr_ = sr; wheelZone_ = -1; expr_ = 1.0f; volS_ = -1.0f;
+        sr_ = sr; wheelZone_ = -1; expr_ = 1.0f; volS_ = -1.0f; glInit_ = false; gliding_ = false;
     }
     void reset() override { organ_.reset(); rot_.reset(); fx_.reset(); lim_.reset(); }
 
@@ -52,29 +52,29 @@ public:
         float* o1 = ctx.numOutputs > 1 ? ctx.outputs[1] : ctx.outputs[0];
         if (N > kMax) { std::memset(o0, 0, sizeof(float) * (size_t)N); if (o1 != o0) std::memset(o1, 0, sizeof(float) * (size_t)N); return; }
 
+        updateGlide(N);
         hc7::OrganParams op;
-        static const int dbIdx[9] = {kDb16, kDb513, kDb8, kDb4, kDb223, kDb2, kDb135, kDb113, kDb1};
-        for (int d = 0; d < 9; ++d) op.draw[d] = getInt(dbIdx[d]);
-        op.set = getInt(kWheelSet); op.click = get(kClick) * 0.01f; op.leak = get(kLeak) * 0.01f; op.drift = get(kDrift) * 0.01f;
-        op.tuneCents = get(kTune); op.vibOn = getBool(kVibOn); op.vibType = getInt(kVibType); op.vibRate = get(kVibRate);
+        for (int d = 0; d < 9; ++d) op.draw[d] = eff_[gDb + d];
+        op.set = getInt(kWheelSet); op.click = eff_[gClick] * 0.01f; op.leak = eff_[gLeak] * 0.01f; op.drift = eff_[gDrift] * 0.01f;
+        op.tuneCents = eff_[gTune]; op.vibOn = getBool(kVibOn); op.vibType = getInt(kVibType); op.vibRate = eff_[gVibRate];
         op.percOn = getBool(kPercOn); op.percHarm = getInt(kPercHarm); op.percDecay = getInt(kPercDecay); op.percNormal = getInt(kPercVol) == 1;
-        op.drive = getBool(kDriveOn) ? get(kDrive) * 0.01f : 0.0f;
+        op.drive = eff_[gDrive] * 0.01f * eff_[gDriveOn];
 
         hc7::RotaryParams rp;
         { static const int eng[3] = {1, 0, 2}; rp.speed = eng[std::max(0, std::min(2, getInt(kRotSpeed)))]; }   // Slow, Stop, Fast
-        rp.slowHz = get(kRotSlow); rp.fastHz = get(kRotFast); rp.ramp = get(kRotRamp);
-        rp.horn = get(kRotHorn) * 0.01f; rp.drum = get(kRotDrum) * 0.01f; rp.spread = get(kRotSpread) * 0.01f;
-        rp.balance = get(kRotBal) * 0.01f; rp.mix = get(kRotMix) * 0.01f;
+        rp.slowHz = eff_[gRotSlow]; rp.fastHz = eff_[gRotFast]; rp.ramp = eff_[gRotRamp];
+        rp.horn = eff_[gRotHorn] * 0.01f; rp.drum = eff_[gRotDrum] * 0.01f; rp.spread = eff_[gRotSpread] * 0.01f;
+        rp.balance = eff_[gRotBal] * 0.01f; rp.mix = eff_[gRotMix] * 0.01f;
         const bool rotOn = getBool(kRotOn);
 
         big::FxParams fp;
-        fp.eqOn = true; fp.eqLowF = 180.0f; fp.eqLowG = get(kEqLow); fp.eqMidF = 900.0f; fp.eqMidQ = 0.8f; fp.eqMidG = get(kEqMid);
-        fp.eqHighF = 4500.0f; fp.eqHighG = get(kEqHigh);
-        fp.dlOn = getBool(kFxDlOn); fp.dlTimeMs = get(kFxDlTime); fp.dlFb = get(kFxDlFb) * 0.01f; fp.dlMix = get(kFxDlMix) * 0.01f;
-        fp.rvOn = getBool(kFxRvOn); fp.rvType = getInt(kFxRvType); fp.rvSize = get(kFxRvSize) * 0.01f;
-        fp.rvDecay = get(kFxRvDecay); fp.rvMix = get(kFxRvMix) * 0.01f;
+        fp.eqOn = true; fp.eqLowF = 180.0f; fp.eqLowG = eff_[gEqLow]; fp.eqMidF = 900.0f; fp.eqMidQ = 0.8f; fp.eqMidG = eff_[gEqMid];
+        fp.eqHighF = 4500.0f; fp.eqHighG = eff_[gEqHigh];
+        fp.dlOn = eff_[gDlOn] > 0.001f; fp.dlTimeMs = get(kFxDlTime); fp.dlFb = eff_[gDlFb] * 0.01f; fp.dlMix = eff_[gDlMix] * 0.01f * eff_[gDlOn];
+        fp.rvOn = eff_[gRvOn] > 0.001f; fp.rvType = getInt(kFxRvType); fp.rvSize = get(kFxRvSize) * 0.01f;
+        fp.rvDecay = get(kFxRvDecay); fp.rvMix = eff_[gRvMix] * 0.01f * eff_[gRvOn];
 
-        const float vol = get(kVolume) * 0.01f;
+        const float vol = eff_[gVol] * 0.01f;
         const float gain = vol * vol * 5.0f;
 
         int pos = 0, ev = 0;
@@ -95,13 +95,41 @@ public:
         {
             float l = o0[i], r = o1[i];
             lim_.process(l, r);
-            o0[i] = std::fmax(-1.0f, std::fmin(1.0f, l));
-            if (ctx.numOutputs > 1) o1[i] = std::fmax(-1.0f, std::fmin(1.0f, r));
+            l = std::fmax(-1.0f, std::fmin(1.0f, l)); r = std::fmax(-1.0f, std::fmin(1.0f, r));
+            o0[i] = std::fabs(l) < 1e-20f ? 0.0f : l;
+            if (ctx.numOutputs > 1) o1[i] = std::fabs(r) < 1e-20f ? 0.0f : r;
         }
     }
 
 private:
     static constexpr int kMax = 8192;
+
+    // ---- preset glide: when the program changes, the continuous settings ease from where they were to the new preset over
+    // one second. Switches and choices (percussion, vibrato type, wheel set, rotary speed, delay time, reverb type ...) change at once.
+    // Fade gates (Drive On, Delay On, Reverb On) fade the effect in or out instead of switching.
+    enum GIdx { gDb = 0, gVol = 9, gClick, gLeak, gDrift, gTune, gVibRate, gDrive, gEqLow, gEqMid, gEqHigh, gRotSlow, gRotFast, gRotRamp,
+                gRotHorn, gRotDrum, gRotSpread, gRotBal, gRotMix, gDlFb, gDlMix, gRvMix, gDriveOn, gDlOn, gRvOn, kNG };
+    static constexpr float kGlideSeconds = 1.0f;
+
+    void updateGlide(int N)
+    {
+        static const int src[kNG - 3] = {kDb16, kDb513, kDb8, kDb4, kDb223, kDb2, kDb135, kDb113, kDb1, kVolume, kClick, kLeak, kDrift, kTune,
+            kVibRate, kDrive, kEqLow, kEqMid, kEqHigh, kRotSlow, kRotFast, kRotRamp, kRotHorn, kRotDrum, kRotSpread, kRotBal, kRotMix,
+            kFxDlFb, kFxDlMix, kFxRvMix};
+        float tgt[kNG];
+        for (int i = 0; i < kNG - 3; ++i) tgt[i] = get(src[i]);
+        tgt[gDriveOn] = getBool(kDriveOn) ? 1.0f : 0.0f; tgt[gDlOn] = getBool(kFxDlOn) ? 1.0f : 0.0f; tgt[gRvOn] = getBool(kFxRvOn) ? 1.0f : 0.0f;
+        const int prog = currentProgram();
+        if (!glInit_) { for (int i = 0; i < kNG; ++i) eff_[i] = tgt[i]; lastProg_ = prog; glInit_ = true; gliding_ = false; return; }
+        if (prog != lastProg_) { lastProg_ = prog; for (int i = 0; i < kNG; ++i) from_[i] = eff_[i]; glT_ = 0; gliding_ = true; }
+        if (!gliding_) { for (int i = 0; i < kNG; ++i) eff_[i] = tgt[i]; return; }
+        glT_ += N;
+        const float s = std::min(1.0f, (float)glT_ / (kGlideSeconds * (float)sr_)), e = s * s * (3.0f - 2.0f * s);
+        for (int i = 0; i < kNG; ++i) eff_[i] = from_[i] + (tgt[i] - from_[i]) * e;
+        if (s >= 1.0f) gliding_ = false;
+    }
+    float eff_[kNG] = {}, from_[kNG] = {};
+    int lastProg_ = -1, glT_ = 0; bool glInit_ = false, gliding_ = false;
 
     void midi(const mpc::MidiEvent& e)
     {

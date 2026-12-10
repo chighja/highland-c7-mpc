@@ -43,7 +43,7 @@ static const SetDef kSets[10] = {
 
 struct OrganParams
 {
-    int   draw[kDraw] = {8, 8, 8, 0, 0, 0, 0, 0, 0};
+    float draw[kDraw] = {8, 8, 8, 0, 0, 0, 0, 0, 0};   // drawbar positions 0..8 (fractions allowed, for preset glides)
     int   set = 0;
     float click = 0.4f, leak = 0.3f, drift = 0.2f, tuneCents = 0.0f;
     bool  vibOn = true; int vibType = 5; float vibRate = 6.9f;
@@ -130,8 +130,8 @@ public:
         float lvl[kDraw]; float sumLvl = 0.0f;
         for (int d = 0; d < kDraw; ++d)
         {
-            const int v = std::max(0, std::min(8, p.draw[d]));
-            lvl[d] = v == 0 ? 0.0f : std::pow(10.0f, (v - 8) * 3.0f / 20.0f);
+            const float v = std::max(0.0f, std::min(8.0f, p.draw[d]));
+            lvl[d] = v <= 0.0f ? 0.0f : std::pow(10.0f, (v - 8.0f) * 3.0f / 20.0f) * std::min(1.0f, v);   // below position 1 it fades to off
             if (p.percOn && d == 8) lvl[d] = 0.0f;                           // percussion switches the 1' drawbar off
             sumLvl += lvl[d];
         }
