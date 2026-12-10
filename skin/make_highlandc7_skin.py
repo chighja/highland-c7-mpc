@@ -5,7 +5,7 @@ Four pages: Drawbars, Tone, Rotary, Effects. Writes backgrounds, film strips, TU
 
     make_highlandc7_skin.py <params.json> <out dir>"""
 import sys, os, inspect, math
-sys.path.insert(0, "os.path.dirname(os.path.abspath(__file__))")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 import make_mellochonk_skin as mc
@@ -204,6 +204,51 @@ def fader_frame(w, h, v, cap):                # drawbar / slider: slot + cap
     return im.resize((w, h), Image.LANCZOS)
 
 
+
+DB_STEP, DB_CAPH, DB_W = 40, 28, 44
+DB_H = 8 * DB_STEP + DB_CAPH
+
+
+def drawbar_frame(t, cap, foot):
+    """Pulled-out drawbar: t=0 is pushed in (cap at the panel edge), t=1 is pulled right out. The numbered rod appears above the cap."""
+    n_w, n_h = DB_W * S, DB_H * S
+    im = rgba(n_w, n_h); d = ImageDraw.Draw(im)
+    cx = n_w / 2
+    top = t * 8 * DB_STEP * S
+    rw = 9 * S
+    if top > 0.5:
+        for k in range(1, 10):
+            y1 = top - (k - 1) * DB_STEP * S
+            y0 = top - k * DB_STEP * S
+            if y1 <= 0: break
+            d.rectangle((cx - rw, max(0, y0), cx + rw, y1), fill=(222, 224, 226, 255))
+            d.line((cx - rw, y0, cx + rw, y0), fill=(20, 20, 22, 255), width=S) if y0 > 0 else None
+            d.line((cx - rw, max(0, y0), cx - rw, y1), fill=(120, 122, 126, 255), width=S)
+            d.line((cx + rw, max(0, y0), cx + rw, y1), fill=(60, 62, 66, 255), width=S)
+            if k <= 8:
+                d.text((cx, (y0 + y1) / 2), str(k), font=font(BOLD, 15 * S), fill=(24, 24, 26, 255), anchor="mm")
+    cw, ch = 31 * S, DB_CAPH * S
+    x0, x1, y0, y1 = cx - cw / 2, cx + cw / 2, top, top + ch
+    sh = rgba(n_w, n_h)
+    ImageDraw.Draw(sh).rounded_rectangle((x0 + 2 * S, y0 + 5 * S, x1 + 3 * S, y1 + 6 * S), radius=3 * S, fill=(0, 0, 0, 190))
+    im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(3 * S)))
+    d = ImageDraw.Draw(im)
+    col, txt = {"brown": ((92, 50, 40), (240, 230, 220)), "white": ((232, 224, 200), (40, 30, 20)), "black": ((34, 32, 34), (235, 235, 235))}[cap]
+    steps = 14
+    for i in range(steps):
+        f = 1.18 - 0.5 * (i / (steps - 1))
+        c3 = tuple(int(max(0, min(255, k * f))) for k in col)
+        d.rectangle((x0, y0 + (y1 - y0) * i / steps, x1, y0 + (y1 - y0) * (i + 1) / steps + 1), fill=c3 + (255,))
+    d.rectangle((x0, y0, x1, y1), outline=(0, 0, 0, 220), width=S)
+    d.line((x0 + S, y0 + S, x1 - S, y0 + S), fill=(255, 255, 255, 90), width=S)
+    d.text((cx, (y0 + y1) / 2 + S), foot, font=font(DJV, 12 * S), fill=txt + (255,), anchor="mm")
+    out = im.resize((DB_W, DB_H), Image.LANCZOS)
+    # emerge from under the panel edge: darken the first few pixels
+    a = np.array(out).astype(float); g = np.clip(np.arange(DB_H)[:, None] / 7.0, 0.35, 1.0)
+    a[:, :, :3] *= g[:, :, None]
+    return Image.fromarray(a.astype("uint8"), "RGBA")
+
+
 DIAL_W, DIAL_H = 210, 176
 DIAL_C = (105, 104)
 DIAL_LAB = ["V1", "C1", "V2", "C2", "V3", "C3"]
@@ -311,17 +356,11 @@ class Tab(mc.Tab):
         self.txt(x, y - h // 2 - 8, top, DIM, 10, 0.08, False)
         self.txt(x, y + h // 2 + 10, bot, DIM, 10, 0.08, False)
 
-    def drawbar(self, param, x, y, cap, foot, scale=True, w=44, h=385):
-        self.ctl.append(dict(kind="strip", key="fd_%s_%dx%d" % (cap, w, h), param=param, x=x - w // 2, y=y, w=w, h=h, orient="Vertical",
-                             frame=lambda v, c=cap: fader_frame(w, h, v, c)))
-        if scale:
-            ch = 40
-            for k in range(9):
-                yy = y + ch / 2 + 1 + (1 - k / 8) * (h - ch - 2)
-                self.d.line((x - 21, yy, x - 15, yy), fill=(200, 196, 184), width=1)
-                if k >= 1:
-                    self.d.text((x - 28, yy), str(k), font=font(MED, 11), fill=(200, 196, 184), anchor="rm")
-        self.d.text((x, y + h + 24), foot, font=font(DJV, 15), fill=CREAM, anchor="mm")
+    def drawbar(self, param, x, y, cap, foot):
+        # panel lip the rods emerge from
+        self.d.rounded_rectangle((x - 24, y - 12, x + 24, y + 2), radius=3, fill=(8, 8, 8), outline=(70, 70, 74))
+        self.ctl.append(dict(kind="strip", key="db_%s_%s" % (cap, DBP.index(param)), param=param, x=x - DB_W // 2, y=y, w=DB_W, h=DB_H, orient="Vertical",
+                             invert=True, frame=lambda v, c=cap, f=foot: drawbar_frame(v, c, f)))
 
     def slider(self, param, x, y, label, w=34, h=260, cap="knobwhite"):
         self.ctl.append(dict(kind="strip", key="sl_%dx%d" % (w, h), param=param, x=x - w // 2, y=y, w=w, h=h, orient="Vertical",
@@ -360,7 +399,7 @@ def tracked_w(text, f, tr):
 
 
 FOOT = ["16'", "5⅓'", "8'", "4'", "2⅔'", "2'", "1⅗'", "1⅓'", "1'"]
-CAPS = ["brown", "brown", "white", "white", "black", "white", "black", "white", "white"]
+CAPS = ["brown", "brown", "white", "white", "black", "white", "black", "black", "white"]
 DBP = ["16'", "5 1/3'", "8'", "4'", "2 2/3'", "2'", "1 3/5'", "1 1/3'", "1'"]
 
 
@@ -368,7 +407,7 @@ def tab_draw():
     t = Tab("DRAWBARS", "DRAWBARS")
     t.head(CHEEK + 24, 668, 100, "DRAWBARS")
     for i in range(9):
-        t.drawbar(DBP[i], 110 + i * 66, 125, CAPS[i], FOOT[i])
+        t.drawbar(DBP[i], 110 + i * 66, 135, CAPS[i], FOOT[i])
     t.head(700, W - CHEEK - 24, 100, "VIBRATO · PERCUSSION")
     xs = [742 + i * 90 for i in range(5)]
     t.rocker("Vibrato", xs[0], 190, "VIBRATO", "ON", "OFF")
@@ -442,7 +481,7 @@ def tab_fx():
 
 
 # ------------------------------------------------------------------ build (re-uses the generic writer from the MelloChonk skin)
-src = inspect.getsource(mc.build).replace("[tab_synth(), tab_dual(), tab_fx()]", "[tab_draw(), tab_tone(), tab_rot(), tab_fx()]")
+src = inspect.getsource(mc.build).replace('"invert": False', '"invert": c.get("invert", False)').replace("[tab_synth(), tab_dual(), tab_fx()]", "[tab_draw(), tab_tone(), tab_rot(), tab_fx()]")
 ns = dict(vars(mc)); ns.update(tab_draw=tab_draw, tab_tone=tab_tone, tab_rot=tab_rot, tab_fx=tab_fx)
 exec(src, ns)
 build = ns["build"]
