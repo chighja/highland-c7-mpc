@@ -47,7 +47,7 @@ public:
     {
         // The framework resets after a preset change. Skip that so held notes and effect tails keep sounding while the settings glide.
         if (glInit_ && currentProgram() != lastProg_) return;
-        organ_.reset(); voice_.reset(); rot_.reset(); fx_.reset(); lim_.reset();
+        organ_.reset(); voice_.reset(); clar_.reset(); rot_.reset(); fx_.reset(); lim_.reset();
     }
 
     void process(mpc::ProcessContext& ctx) override
@@ -80,6 +80,7 @@ public:
         fp.rvDecay = get(kFxRvDecay); fp.rvMix = eff_[gRvMix] * 0.01f * eff_[gRvOn];
 
         voice_.set(get(kVoicing) * 0.01f, (float)sr_);
+        clar_.set(get(kClarity) * 0.01f, (float)sr_);
         const float vol = eff_[gVol] * 0.01f;
         const float gain = vol * vol * 5.0f;
 
@@ -91,6 +92,7 @@ public:
             if (ev < ctx.numMidiEvents) n = std::min(n, std::max(1, ctx.midi[ev].sampleOffset - pos));
             organ_.process(mono_, n, op);
             voice_.run(mono_, n);
+            clar_.run(mono_, n);
             if (rotOn) rot_.process(mono_, o0 + pos, o1 + pos, n, rp);
             else for (int i = 0; i < n; ++i) { o0[pos + i] = mono_[i]; o1[pos + i] = mono_[i]; }
             pos += n;
@@ -133,6 +135,37 @@ private:
         }
         void reset() { z1 = z2 = 0; }
     } voice_;
+
+    // Clarity: takes the low-mid build-up out of full registrations (peaking cut near 280 Hz) and opens the top (high shelf near
+    // 2.8 kHz). 0% = neutral, 100% = -5 dB / +6 dB.
+    struct Biq
+    {
+        float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1 = 0, z2 = 0;
+        void peak(float f, float q, float db, float sr)
+        {
+            const float A = std::pow(10.0f, db / 40.0f), w = 6.2831853f * f / sr, al = std::sin(w) / (2.0f * q), cw = std::cos(w), a0 = 1.0f + al / A;
+            b0 = (1.0f + al * A) / a0; b1 = -2.0f * cw / a0; b2 = (1.0f - al * A) / a0; a1 = b1; a2 = (1.0f - al / A) / a0;
+        }
+        void hshelf(float f, float db, float sr)
+        {
+            const float A = std::pow(10.0f, db / 40.0f), w = 6.2831853f * f / sr, cw = std::cos(w), al = std::sin(w) / 2.0f * 1.41421356f, s = 2.0f * std::sqrt(A) * al;
+            const float a0 = (A + 1) - (A - 1) * cw + s;
+            b0 = A * ((A + 1) + (A - 1) * cw + s) / a0; b1 = -2 * A * ((A - 1) + (A + 1) * cw) / a0; b2 = A * ((A + 1) + (A - 1) * cw - s) / a0;
+            a1 = 2 * ((A - 1) - (A + 1) * cw) / a0; a2 = ((A + 1) - (A - 1) * cw - s) / a0;
+        }
+        float run1(float in) { const float y = b0 * in + z1; z1 = b1 * in - a1 * y + z2; z2 = b2 * in - a2 * y; return y; }
+    };
+    struct Clarity
+    {
+        Biq lo, hi; float last = -1.0f;
+        void set(float c, float sr)
+        {
+            if (std::fabs(c - last) < 1e-4f) return; last = c;
+            lo.peak(280.0f, 0.8f, -5.0f * c, sr); hi.hshelf(2800.0f, 6.0f * c, sr);
+        }
+        void run(float* x, int n) { for (int i = 0; i < n; ++i) { const float y = hi.run1(lo.run1(x[i])); x[i] = std::fabs(y) < 1e-20f ? 0.0f : y; } }
+        void reset() { lo.z1 = lo.z2 = hi.z1 = hi.z2 = 0; }
+    } clar_;
 
     // ---- preset glide: when the program changes, the continuous settings ease from where they were to the new preset over
     // one second. Switches and choices (percussion, vibrato type, wheel set, rotary speed, delay time, reverb type ...) change at once.

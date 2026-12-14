@@ -5,7 +5,7 @@ Four pages: Drawbars, Tone, Rotary, Effects. Writes backgrounds, film strips, TU
 
     make_highlandc7_skin.py <params.json> <out dir>"""
 import sys, os, inspect, math
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, "/home/claude/work/mello/skin")
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 import make_mellochonk_skin as mc
@@ -443,7 +443,8 @@ def tab_tone():
     t.pknob("Vib Rate", 1100, 430, 76, "VIB RATE")
     t.rocker("Vibrato", 220, 540, "VIBRATO", "ON", "OFF")
     t.pknob("Voicing", 430, 530, 70, "VOICING")
-    t.q = ["Wheel Set", "Key Click", "Leakage", "Wheel Drift", "Tune", "Bass", "Mid", "Treble", "Amp Drive", "Volume", "Vib Rate", "Vib Type", "Vibrato", "Percussion", "Voicing", "Perc Decay"]
+    t.pknob("Clarity", 640, 530, 70, "CLARITY")
+    t.q = ["Wheel Set", "Key Click", "Leakage", "Clarity", "Tune", "Bass", "Mid", "Treble", "Amp Drive", "Volume", "Vib Rate", "Vib Type", "Vibrato", "Percussion", "Voicing", "Perc Decay"]
     return t
 
 

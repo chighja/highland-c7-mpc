@@ -89,7 +89,7 @@ public:
     {
         std::memset(ph_, 0, sizeof(ph_));
         std::memset(env_, 0, sizeof(env_)); std::memset(held_, 0, sizeof(held_)); std::memset(sust_, 0, sizeof(sust_));
-        nActive_ = 0; nHeld_ = 0; sustain_ = false; percEnv_ = 0; clickEnv_ = 0; clickRel_ = 0;
+        nActive_ = 0; nHeld_ = 0; sustain_ = false; percEnv_ = 0; clickEnv_ = 0; clickRel_ = 0; comp_ = 1.0f;
         std::fill(vibBuf_.begin(), vibBuf_.end(), 0.0f); vibW_ = 0; vibPh_ = 0;
         for (int i = 0; i < 2; ++i) { upLp_[i].reset(); dnLp_[i].reset(); }
         driftS_ = 0; driftT_ = 0; driftCnt_ = 0; hpPrev_ = 0; dcX_ = dcY_ = 0;
@@ -156,6 +156,9 @@ public:
         const float vibInc = p.vibRate / sr_;
         const float vibBase = 0.0009f * sr_ + vibDepth + 2.0f;
 
+        // adding drawbars adds level and low-mid build-up that pushes the limiter and amp drive: ease the level back as the
+        // total drawbar level rises (3 drawbars at full = unchanged)
+        const float compT = std::max(0.55f, std::min(1.6f, std::pow(3.0f / std::max(sumLvl, 0.5f), 0.35f)));
         const bool driveOn = p.drive > 0.004f;
         const float dg = 1.0f + 16.0f * p.drive * p.drive, bias = 0.12f * p.drive;
         const float makeup = 1.0f / std::sqrt(dg);
@@ -200,7 +203,8 @@ public:
                 clickEnv_ *= clickDecay_; clickRel_ *= clickDecay_;
             }
             else { clickEnv_ *= clickDecay_; clickRel_ *= clickDecay_; }
-            s *= 0.09f;
+            comp_ += (compT - comp_) * 0.002f;
+            s *= 0.09f * comp_;
 
             // scanner vibrato / chorus
             if (p.vibOn)
@@ -260,7 +264,7 @@ private:
     int8_t wheelOf_[128][kDraw + 2];
     float env_[128]; bool held_[128], sust_[128];
     int active_[128]; int nActive_ = 0, nHeld_ = 0; bool sustain_ = false;
-    float atk_ = 0.02f, rel_ = 0.007f, percEnv_ = 0, clickEnv_ = 0, clickRel_ = 0, clickDecay_ = 0.99f, hpPrev_ = 0;
+    float comp_ = 1.0f, atk_ = 0.02f, rel_ = 0.007f, percEnv_ = 0, clickEnv_ = 0, clickRel_ = 0, clickDecay_ = 0.99f, hpPrev_ = 0;
     int setIndex_ = -1;
     float driftS_ = 0, driftT_ = 0; int driftCnt_ = 0;
     std::vector<float> vibBuf_; int vibW_ = 0; float vibPh_ = 0;
