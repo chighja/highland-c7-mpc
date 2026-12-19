@@ -1,0 +1,18 @@
+// Unity build of NeuralAmpModelerCore (MIT, (c) Steven Atkinson) so the SDK's one-directory build can compile it.
+#define NAM_ENABLE_A2_FAST 1
+#include "nam/activations.cpp"
+#include "nam/container.cpp"
+#include "nam/conv1d.cpp"
+#include "nam/convnet.cpp"
+#include "nam/dsp.cpp"
+#include "nam/get_dsp.cpp"
+#include "nam/linear.cpp"
+#include "nam/lstm.cpp"
+#include "nam/nam_file.cpp"
+#include "nam/ring_buffer.cpp"
+#include "nam/sequential.cpp"
+#include "nam/util.cpp"
+#include "nam/wav.cpp"
+#include "nam/standard/a2/model.cpp"
+#include "nam/wavenet/model.cpp"
+#include "nam/wavenet/slimmable.cpp"

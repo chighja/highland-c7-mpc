@@ -29,7 +29,7 @@ static const int kDrawSemis[kDraw] = {-12, 7, 0, 12, 19, 24, 28, 31, 36};
 // into each other and how far each wheel sits from true pitch
 struct SetDef { const char* name; float h2, h3, h5, tiltDb, leak, detune; };
 static const SetDef kSets[10] = {
-    {"Classic", 0.035f, 0.020f, 0.000f,  0.0f, 1.0f, 0.8f},
+    {"Classic", 0.006f, 0.003f, 0.000f,  0.0f, 0.5f, 0.4f},
     {"Clean",   0.000f, 0.000f, 0.000f,  0.0f, 0.2f, 0.1f},
     {"Mellow",  0.020f, 0.000f, 0.000f, -3.0f, 0.6f, 0.5f},
     {"Bright",  0.050f, 0.040f, 0.020f,  4.0f, 0.8f, 0.6f},
@@ -45,7 +45,7 @@ struct OrganParams
 {
     float draw[kDraw] = {8, 8, 8, 0, 0, 0, 0, 0, 0};   // drawbar positions 0..8 (fractions allowed, for preset glides)
     int   set = 0;
-    float click = 0.4f, leak = 0.3f, drift = 0.2f, tuneCents = 0.0f;
+    float click = 0.4f, leak = 0.3f, drift = 0.2f, tuneCents = 0.0f, bendCents = 0.0f;   // bendCents: pitch wheel, live
     bool  vibOn = true; int vibType = 5; float vibRate = 6.9f;
     bool  percOn = false; int percHarm = 1, percDecay = 0; bool percNormal = true;
     float drive = 0.0f;
@@ -67,13 +67,14 @@ public:
             for (int d = 0; d < kDraw + 2; ++d)
             {
                 const int semi = d < kDraw ? kDrawSemis[d] : (d == kDraw ? 12 : 19);   // d = 9 / 10: percussion 2nd / 3rd
-                int n = k + semi;
+                int n = k + semi; float fg = 1.0f;
                 while (n < 24) n += 12;
-                while (n > 114) n -= 12;                                       // foldback
-                wheelOf_[k][d] = (int8_t)(n - 24);
+                while (n > 114) { n -= 12; fg *= 0.5f; }                        // foldback: -6 dB (measured on the real organ)
+                wheelOf_[k][d] = (int8_t)(n - 24); foldG_[k][d] = fg;
             }
         atk_ = 1.0f / (0.0012f * sr_); rel_ = 1.0f / (0.0035f * sr_);
-        clickDecay_ = std::exp(-1.0f / (0.0016f * sr_));
+        clickDecay_ = std::exp(-1.0f / (0.004f * sr_));   // 1.8.1: a short, soft tick (the 1.8.0 pitched ring sounded like a pipe being hit)
+        clickBp_.setCoeffs(mpc::dsp::BiquadCoeffs::bandpass(sr, 2200.0f, 0.7f));
         vibBuf_.assign(2048, 0.0f);
         const double os = 2.0 * sr;                                           // drive runs at twice the rate
         const float fc = 0.44f * sr_;
@@ -92,6 +93,7 @@ public:
         nActive_ = 0; nHeld_ = 0; sustain_ = false; percEnv_ = 0; clickEnv_ = 0; clickRel_ = 0; comp_ = 1.0f;
         std::fill(vibBuf_.begin(), vibBuf_.end(), 0.0f); vibW_ = 0; vibPh_ = 0;
         for (int i = 0; i < 2; ++i) { upLp_[i].reset(); dnLp_[i].reset(); }
+        clickBp_.reset();
         driftS_ = 0; driftT_ = 0; driftCnt_ = 0; hpPrev_ = 0; dcX_ = dcY_ = 0;
     }
 
@@ -135,12 +137,22 @@ public:
             if (p.percOn && d == 8) lvl[d] = 0.0f;                           // percussion switches the 1' drawbar off
             sumLvl += lvl[d];
         }
-        const float percAmt = p.percOn ? (p.percNormal ? 1.05f : 0.55f) : 0.0f;
-        const float percDec = std::exp(-6.9078f / ((p.percDecay == 0 ? 0.22f : 0.75f) * sr_));
+        // full registrations stack 16', 5 1/3' and 8' under every upper partial and the chord turns to mud: pull the three lowest
+        // drawbars back as the upper ones open (nothing changes with only the lowest three out)
+        {
+            float upper = 0.0f; for (int d = 3; d < kDraw; ++d) upper += lvl[d];
+            const float cutLow = 1.0f / (1.0f + 0.0f * upper), cutMid = 1.0f / (1.0f + 0.0f * upper);
+            lvl[0] *= cutLow; lvl[1] *= cutLow; lvl[2] *= cutMid;
+            sumLvl = 0.0f; for (int d = 0; d < kDraw; ++d) sumLvl += lvl[d];
+        }
+        const float percAmt = p.percOn ? (p.percNormal ? 1.0f : 0.52f) * (p.percHarm == 0 ? 1.7f : 0.85f) : 0.0f;   // measured: peak about 9 dB above a full drawbar
+        const float percDec = std::exp(-6.9078f / ((p.percDecay == 0 ? 0.47f : 1.28f) * sr_));
         const int percIdx = kDraw + (p.percHarm == 0 ? 0 : 1);
         const float clickAmt = p.click * 0.5f * (0.25f + 0.75f * std::min(1.0f, sumLvl / 4.0f));
         const float leak = p.leak * 0.012f * kSets[setIndex_].leak;
-        const float tune = std::pow(2.0f, p.tuneCents / 1200.0f);
+        bendS_ += (p.bendCents - bendS_) * 0.35f;                            // smoothed so a moving wheel does not zipper
+        if (std::fabs(p.bendCents - bendS_) < 0.01f) bendS_ = p.bendCents;
+        const float tune = std::pow(2.0f, (p.tuneCents + bendS_) / 1200.0f);
 
         // wheel speed: tuning, the shared drift and each wheel's own offset from true pitch
         if (--driftCnt_ <= 0) { driftCnt_ = std::max(1, (int)(0.2f * sr_ / (float)std::max(1, n))); driftT_ = rnd() * 2.0f - 1.0f; }
@@ -149,16 +161,17 @@ public:
         const float detAmt = kSets[setIndex_].detune * 0.0005776f;
         for (int w = 0; w < kWheels; ++w) inc_[w] = freq_[w] / sr_ * tune * dc * (1.0f + det_[w] * detAmt);
 
-        const float vibDepthMs[3] = {0.10f, 0.20f, 0.32f};
+        const float vibDepthMs[3] = {0.19f, 0.34f, 0.75f};   // measured on the real scanner at 6.87 Hz
         const int vt = std::max(0, std::min(5, p.vibType));
         const float vibDepth = vibDepthMs[vt / 2] * 0.001f * sr_;
         const bool chorus = (vt & 1) != 0;
         const float vibInc = p.vibRate / sr_;
-        const float vibBase = 0.0009f * sr_ + vibDepth + 2.0f;
+        const float vibBase = vibDepth + 2.0f;   // 1.8: smallest possible static delay, so the chorus does not comb-filter the notes like a flanger
+        const float chMix = vt / 2 == 0 ? 0.35f : (vt / 2 == 1 ? 0.55f : 0.65f);   // chorus: how much of the scanned signal joins the dry one (measured)
 
         // adding drawbars adds level and low-mid build-up that pushes the limiter and amp drive: ease the level back as the
         // total drawbar level rises (3 drawbars at full = unchanged)
-        const float compT = std::max(0.55f, std::min(1.6f, std::pow(3.0f / std::max(sumLvl, 0.5f), 0.35f)));
+        const float compT = std::pow((float)std::max(1, nActive_), -0.38f);   // 1.8: a chord grows about 4.5 dB less than the sum of its notes, as on the real organ (measured); drawbars add no compensation
         const bool driveOn = p.drive > 0.004f;
         const float dg = 1.0f + 16.0f * p.drive * p.drive, bias = 0.12f * p.drive;
         const float makeup = 1.0f / std::sqrt(dg);
@@ -182,8 +195,8 @@ public:
             for (int a = 0; a < nActive_; ++a)
             {
                 const int k = active_[a]; const float e = env_[k];
-                for (int d = 0; d < kDraw; ++d) if (lvl[d] > 0.0f) gain_[wheelOf_[k][d]] += e * lvl[d];
-                if (percAmt > 0.0f && percEnv_ > 1e-4f) gain_[wheelOf_[k][percIdx]] += e * percAmt * percEnv_;
+                for (int d = 0; d < kDraw; ++d) if (lvl[d] > 0.0f) gain_[wheelOf_[k][d]] += e * lvl[d] * foldG_[k][d];
+                if (percAmt > 0.0f && percEnv_ > 1e-4f) gain_[wheelOf_[k][percIdx]] += e * percAmt * percEnv_ * foldG_[k][percIdx];
             }
             float s = 0.0f;
             for (int w = 0; w < kWheels; ++w)
@@ -193,18 +206,19 @@ public:
                 if (leak > 0.0f) g += leak * ((w > 0 ? gain_[w - 1] : 0.0f) + (w < kWheels - 1 ? gain_[w + 1] : 0.0f));
                 if (g == 0.0f) continue;
                 const float x = ph * (float)kTab; const int i0 = (int)x; const float fr = x - (float)i0;
-                s += g * wg_[w] * (tab_[i0] + (tab_[i0 + 1] - tab_[i0]) * fr);
+                const float* tb = w < 31 ? tabLow_ : tab_;    // wheels below about 200 Hz carry more 2nd harmonic on the real organ
+                s += g * wg_[w] * (tb[i0] + (tb[i0 + 1] - tb[i0]) * fr);
             }
             // key click: a short burst of high-passed noise on each contact
             if (clickAmt > 0.0f)
             {
                 const float nz = rnd() * 2.0f - 1.0f; const float hp = nz - hpPrev_; hpPrev_ = nz;
-                s += hp * 0.5f * (clickEnv_ + clickRel_) * clickAmt;
+                s += clickBp_.process(hp) * 1.1f * (clickEnv_ + 0.6f * clickRel_) * clickAmt;   // broadband tick, no pitch
                 clickEnv_ *= clickDecay_; clickRel_ *= clickDecay_;
             }
             else { clickEnv_ *= clickDecay_; clickRel_ *= clickDecay_; }
             comp_ += (compT - comp_) * 0.002f;
-            s *= 0.09f * comp_;
+            s *= 0.186f * comp_;
 
             // scanner vibrato / chorus
             if (p.vibOn)
@@ -216,7 +230,7 @@ public:
                 const int r0 = (int)rp; const float rf = rp - (float)r0;
                 const float y = vibBuf_[r0 & 2047] + (vibBuf_[(r0 + 1) & 2047] - vibBuf_[r0 & 2047]) * rf;
                 vibW_ = (vibW_ + 1) & 2047;
-                s = chorus ? 0.62f * (s + y) : y;
+                s = chorus ? (s + chMix * y) / (1.0f + 0.5f * chMix) * 0.78f : y;
             }
 
             // amp drive (tube-ish, 2x oversampled)
@@ -255,20 +269,40 @@ private:
             const float x = kTwoPi * (float)i / (float)kTab;
             tab_[i] = std::sin(x) + d.h2 * std::sin(2.0f * x + 0.6f) + d.h3 * std::sin(3.0f * x + 1.3f) + d.h5 * std::sin(5.0f * x + 0.2f);
         }
-        for (int w = 0; w < kWheels; ++w) wg_[w] = std::pow(10.0f, d.tiltDb * ((float)w / 90.0f - 0.5f) / 20.0f);
+        for (int i = 0; i <= kTab; ++i)
+        {
+            const float x = kTwoPi * (float)i / (float)kTab;
+            tabLow_[i] = tab_[i] + 0.065f * std::sin(2.0f * x + 0.6f) + 0.004f * std::sin(3.0f * x + 1.3f);
+        }
+        // level of each wheel by frequency, measured one drawbar at a time on a real organ (dB re the 262 Hz wheel); the
+        // curve falls about 6 dB an octave above 500 Hz. Below 131 Hz it is extended gently.
+        static const float kF[]  = {32.7f, 65.4f, 131.0f, 262.0f, 392.0f, 523.0f, 784.0f, 1046.0f, 1319.0f, 1569.0f, 2092.0f, 2637.0f, 3137.0f, 4185.0f, 5274.0f, 6000.0f};
+        static const float kDb[] = {-12.0f, -9.5f,  -6.6f,   0.0f,  -2.7f,  -8.5f,  -8.4f,  -11.0f,   -7.3f,   -6.0f,  -12.2f,  -17.1f,  -17.8f,  -20.6f,  -19.3f,  -21.0f};
+        for (int w = 0; w < kWheels; ++w)
+        {
+            const float f = freq_[w]; float db = kDb[0];
+            if (f >= kF[15]) db = kDb[15];
+            else for (int j = 0; j < 15; ++j) if (f < kF[j + 1])
+            {
+                const float u = std::log(f / kF[j]) / std::log(kF[j + 1] / kF[j]);
+                db = kDb[j] + (kDb[j + 1] - kDb[j]) * u; break;
+            }
+            wg_[w] = std::pow(10.0f, (db + d.tiltDb * ((float)w / 90.0f - 0.5f)) / 20.0f);
+        }
     }
 
-    float sr_ = 44100.0f;
+    float sr_ = 44100.0f, bendS_ = 0.0f;
     float freq_[kWheels], det_[kWheels], inc_[kWheels], ph_[kWheels], gain_[kWheels], wg_[kWheels];
     float tab_[kTab + 1];
-    int8_t wheelOf_[128][kDraw + 2];
+    int8_t wheelOf_[128][kDraw + 2]; float foldG_[128][kDraw + 2];
+    float tabLow_[kTab + 1];
     float env_[128]; bool held_[128], sust_[128];
     int active_[128]; int nActive_ = 0, nHeld_ = 0; bool sustain_ = false;
-    float comp_ = 1.0f, atk_ = 0.02f, rel_ = 0.007f, percEnv_ = 0, clickEnv_ = 0, clickRel_ = 0, clickDecay_ = 0.99f, hpPrev_ = 0;
+    float clickPh_ = 0.0f, comp_ = 1.0f, atk_ = 0.02f, rel_ = 0.007f, percEnv_ = 0, clickEnv_ = 0, clickRel_ = 0, clickDecay_ = 0.99f, hpPrev_ = 0;
     int setIndex_ = -1;
     float driftS_ = 0, driftT_ = 0; int driftCnt_ = 0;
     std::vector<float> vibBuf_; int vibW_ = 0; float vibPh_ = 0;
-    mpc::dsp::Biquad upLp_[2], dnLp_[2];
+    mpc::dsp::Biquad upLp_[2], dnLp_[2], clickBp_;
     float dcX_ = 0, dcY_ = 0;
     uint32_t rng_ = 12345u;
 };
@@ -324,7 +358,7 @@ public:
                 const float off = c == 0 ? -phi : phi;
                 const float ah = kTwoPi * (hornA_ + off), ad = kTwoPi * (drumA_ + off);
                 const float ch = std::cos(ah), cd = std::cos(ad);
-                const float gH = 1.0f - p.horn * 0.5f * (1.0f - ch), gD = 1.0f - p.drum * 0.5f * (1.0f - cd);
+                const float gH = 1.0f - p.horn * 0.3f * (1.0f - ch), gD = 1.0f - p.drum * 0.3f * (1.0f - cd);
                 out[c] = hg * gH * tap(hornBuf_, d0 + dH * 0.5f * (1.0f - ch)) + dg * gD * tap(drumBuf_, d0 + dD * 0.5f * (1.0f - cd));
             }
             w_ = (w_ + 1) & (kLen - 1);

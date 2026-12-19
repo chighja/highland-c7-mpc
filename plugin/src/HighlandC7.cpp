@@ -9,6 +9,7 @@
 #include "organ_engine.h"
 #include "fx_chain.h"
 #include "big_modfx.h"   // BusLimiter
+#include "nam_amp.h"
 
 using mpc::floatParam; using mpc::choiceParam; using mpc::boolParam; using mpc::logParam; using mpc::intParam;
 
@@ -25,7 +26,7 @@ public:
         i.name = "Highland C7";
         i.vendor = "BIG1990";
         i.uniqueId = MPC_FOURCC('H','C','7','o');
-        i.version = 1100;
+        i.version = 1600;
         i.isInstrument = true;
         i.numInputs = 0;
         i.numOutputs = 2;
@@ -35,20 +36,41 @@ public:
     HighlandC7() : mpc::Plugin(makeInfo())
     {
         HC7_ADD_PARAMS
+        amp_.setSkinParams(kAmpModel, kAmpCab);
         #include "presets.inc"
     }
 
     void prepare(double sr, int) override
     {
         organ_.prepare(sr); rot_.prepare(sr); fx_.prepare(sr); lim_.prepare(sr, 0.9f);
+        amp_.prepare(sr, 64, getInt(kAmpModel), 0   /* A2 Lite only */, getInt(kAmpCab)); ampMix_ = getBool(kAmpOn) ? 1.0f : 0.0f;
         sr_ = sr; wheelZone_ = -1; expr_ = 1.0f; volS_ = -1.0f; glInit_ = false; gliding_ = false;
+    }
+    // The amp model and cab are saved by file name, so adding files to the folders does not change a saved choice.
+    void saveExtraState(std::vector<uint8_t>& out) override
+    {
+        const std::string s = "M=" + amp_.modelFile(getInt(kAmpModel)) + "\nC=" + amp_.cabFile(getInt(kAmpCab)) + "\n";
+        out.insert(out.end(), s.begin(), s.end());
+    }
+    void loadExtraState(const uint8_t* data, size_t size) override
+    {
+        const std::string s((const char*)data, size);
+        const size_t m = s.find("M="), c = s.find("\nC="); if (m != 0 || c == std::string::npos) return;
+        const std::string mf = s.substr(2, c - 2); std::string cf = s.substr(c + 3); while (!cf.empty() && (cf.back() == '\n' || cf.back() == '\r')) cf.pop_back();
+        const int mi = amp_.findModel(mf), ci = amp_.findCab(cf);
+        if (mi >= 0) set(kAmpModel, (float)mi);
+        if (ci >= 0) set(kAmpCab, (float)ci);
     }
     void reset() override
     {
         // The framework resets after a preset change. Skip that so held notes and effect tails keep sounding while the settings glide.
         if (glInit_ && currentProgram() != lastProg_) return;
-        organ_.reset(); voice_.reset(); clar_.reset(); rot_.reset(); fx_.reset(); lim_.reset();
+        organ_.reset(); voice_.reset(); clar_.reset(); amp_.reset(); rot_.reset(); fx_.reset(); lim_.reset();
     }
+
+    // output level trim so this plugin sits level with the rest of the BIG1990 set (-3.6 dB)
+
+    float levelTrim() const override { return 0.6060f; }
 
     void process(mpc::ProcessContext& ctx) override
     {
@@ -61,7 +83,7 @@ public:
         hc7::OrganParams op;
         for (int d = 0; d < 9; ++d) op.draw[d] = eff_[gDb + d];
         op.set = getInt(kWheelSet); op.click = eff_[gClick] * 0.01f; op.leak = eff_[gLeak] * 0.01f; op.drift = eff_[gDrift] * 0.01f;
-        op.tuneCents = eff_[gTune]; op.vibOn = getBool(kVibOn); op.vibType = getInt(kVibType); op.vibRate = eff_[gVibRate];
+        op.tuneCents = eff_[gTune]; op.bendCents = bend_ * 200.0f; op.vibOn = getBool(kVibOn); op.vibType = getInt(kVibType); op.vibRate = eff_[gVibRate];
         op.percOn = getBool(kPercOn); op.percHarm = getInt(kPercHarm); op.percDecay = getInt(kPercDecay); op.percNormal = getInt(kPercVol) == 1;
         op.drive = eff_[gDrive] * 0.01f * eff_[gDriveOn];
 
@@ -81,6 +103,7 @@ public:
 
         voice_.set(get(kVoicing) * 0.01f, (float)sr_);
         clar_.set(get(kClarity) * 0.01f, (float)sr_);
+        const float ampTarget = getBool(kAmpOn) ? 1.0f : 0.0f, ampIn = std::pow(10.0f, get(kAmpIn) / 20.0f), ampOut = std::pow(10.0f, get(kAmpOut) / 20.0f);
         const float vol = eff_[gVol] * 0.01f;
         const float gain = vol * vol * 5.0f;
 
@@ -93,6 +116,7 @@ public:
             organ_.process(mono_, n, op);
             voice_.run(mono_, n);
             clar_.run(mono_, n);
+            runAmp(n, ampTarget, ampIn, ampOut);
             if (rotOn) rot_.process(mono_, o0 + pos, o1 + pos, n, rp);
             else for (int i = 0; i < n; ++i) { o0[pos + i] = mono_[i]; o1[pos + i] = mono_[i]; }
             pos += n;
@@ -112,6 +136,24 @@ public:
 
 private:
     static constexpr int kMax = 8192;
+
+    // NAM amp + cab between the voicing/clarity stage and the rotary speaker. Fades in and out; costs nothing while off.
+    void runAmp(int n, float target, float inG, float outG)
+    {
+        const float rate = 1.0f - std::exp(-(float)n / (0.02f * (float)sr_));
+        ampMix_ += (target - ampMix_) * rate;
+        if (target == 0.0f && ampMix_ < 0.001f) { ampMix_ = 0.0f; return; }
+        float dry[64], wet[64];
+        for (int i = 0; i < n; ++i) { dry[i] = mono_[i]; wet[i] = mono_[i] * inG; }
+        amp_.run(wet, n, getInt(kAmpModel), 0   /* A2 Lite only */, getInt(kAmpCab), true);
+        for (int i = 0; i < n; ++i)
+        {
+            float w = wet[i] * outG * 0.18f;   // -15 dB trim, balanced between single notes and chords: the normalised NAM capture + cab measured +10 dB over the dry organ
+            const float a = std::fabs(w); if (a > 0.9f) w = std::copysign(0.9f + 0.1f * std::tanh((a - 0.9f) * 10.0f), w);
+            mono_[i] = dry[i] + (w - dry[i]) * ampMix_;
+        }
+    }
+    namamp::NamAmp amp_; float ampMix_ = 0.0f;
 
     // Voicing: the organ's own output rolloff. Measured from B3 recordings: the response is flat to about 400 Hz, then falls like a
     // second-order low-pass near 950 Hz (about -4 dB at 1 kHz, -12 dB at 2 kHz, -25 dB at 4 kHz). Voicing 100% = that curve; 0% = open.
@@ -198,11 +240,13 @@ private:
     {
         if (e.size < 2) return;
         const int d1 = e.data[1], d2 = e.size > 2 ? e.data[2] : 0;
+        if ((e.data[0] & 0xF0) == 0xE0 && e.size > 2) { bend_ = std::max(-1.0f, std::min(1.0f, (float)((d2 << 7) | d1) / 8192.0f - 1.0f)); return; }   // pitch wheel: +-2 semitones
         if (e.isNoteOn()) organ_.noteOn(d1);
         else if (e.isNoteOff()) organ_.noteOff(d1);
         else if (e.isController())
         {
             if (d1 == 120 || d1 == 123) organ_.allOff();
+            else if (d1 == 121) bend_ = 0.0f;                 // reset controllers: wheel back to centre
             else if (d1 == 64) organ_.setSustain(d2 >= 64);
             else if (d1 == 1) wheel(d2);                    // mod wheel: down = slow, middle = stop, up = fast
             else if (d1 == 11) expr_ = std::pow((float)d2 / 127.0f, 1.6f);   // expression pedal
@@ -221,7 +265,7 @@ private:
     }
 
     hc7::Organ organ_; hc7::Rotary rot_; big::FxChain fx_; big::BusLimiter lim_;
-    double sr_ = 44100.0; int wheelZone_ = -1; float expr_ = 1.0f, volS_ = -1.0f;
+    double sr_ = 44100.0; float bend_ = 0.0f; int wheelZone_ = -1; float expr_ = 1.0f, volS_ = -1.0f;
     float mono_[64];
 };
 

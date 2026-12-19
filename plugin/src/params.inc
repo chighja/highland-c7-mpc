@@ -47,7 +47,12 @@
     addParam(floatParam("fx_rv_mix", "Reverb Mix", 0.0f, 100.0f, 25.0f, "%", 0)); \
     addParam(boolParam("drive_on", "Drive On", true)); \
     addParam(floatParam("voicing", "Voicing", 0.0f, 100.0f, 45.0f, "%", 0)); \
-    addParam(floatParam("clarity", "Clarity", 0.0f, 100.0f, 50.0f, "%", 0));
+    addParam(floatParam("clarity", "Clarity", 0.0f, 100.0f, 50.0f, "%", 0)); \
+    addParam(boolParam("amp_on", "Amp On", false)); \
+    addParam(choiceParam("amp_model", "Amp Model", amp_.modelChoices(), amp_.defaultModel())); \
+    addParam(choiceParam("amp_cab", "Amp Cab", amp_.cabChoices(), amp_.defaultCab())); \
+    addParam(floatParam("amp_in", "Amp Input", -12.0f, 24.0f, 0.0f, "dB", 1)); \
+    addParam(floatParam("amp_out", "Amp Level", -24.0f, 12.0f, 0.0f, "dB", 1));
 enum HcParam {
     kDb16 = 0,
     kDb513 = 1,
@@ -97,5 +102,10 @@ enum HcParam {
     kDriveOn = 45,
     kVoicing = 46,
     kClarity = 47,
-    kNumParams = 48
+    kAmpOn = 48,
+    kAmpModel = 49,
+    kAmpCab = 50,
+    kAmpIn = 51,
+    kAmpOut = 52,
+    kNumParams = 53
 };
